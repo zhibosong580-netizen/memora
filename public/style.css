@@ -114,6 +114,24 @@ button svg, .counter svg, .details-meta svg { width: 23px; height: 23px; fill: n
 .details-meta svg { width: 15px; height: 15px; vertical-align: -3px; }
 .text-button { border: 0; background: none; color: var(--gold); padding: 9px 0; min-height: 40px; text-underline-offset: 4px; }
 .text-button:hover { text-decoration: underline; }
+.guide-link { display: inline-flex; align-items: center; gap: .45rem; margin-bottom: .45rem; }
+.guide-link svg { width: 19px; height: 19px; }
+.guide-stage { position: relative; overflow: hidden; border: 1px solid #90704f66; border-radius: 14px; background: radial-gradient(ellipse at 72% 47%, #302019 0%, #151116 47%, #0c0b12 100%); }
+.guide-stage-labels { display: grid; grid-template-columns: 1fr 1fr; padding-top: .7rem; text-align: center; color: #ead0ad; font-size: .875rem; }
+.guide-stage canvas { display: block; width: 100%; height: auto; max-height: 230px; object-fit: contain; }
+.guide-playback { display: block; min-height: 40px; margin: 0 auto .25rem; padding-inline: .75rem; border: 0; background: none; color: var(--gold); font-size: .875rem; }
+.guide-playback:hover { text-decoration: underline; }
+.guide-step { margin-top: .95rem; }
+.guide-progress { color: var(--mute); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.guide-step h3 { margin: .25rem 0 .32rem; color: #fff0d8; font-size: 1.125rem; font-weight: 500; }
+#modal .guide-step p { min-height: 3.2em; margin-bottom: .75rem; color: #e5ceaf; font-size: 1rem; line-height: 1.55; }
+.guide-actions { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.guide-actions button { min-height: 44px; }
+.guide-previous:disabled { visibility: hidden; }
+.guide-skip { display: block; min-height: 44px; margin: .25rem auto -.35rem; }
+@media (max-width: 380px) {
+  .dialog-shell:has(.gesture-guide) { padding: 18px; }
+}
 .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
 .gallery button { min-width: 0; display: block; text-align: left; background: #211a18; border: 1px solid #7c5a43; border-radius: 7px; padding: 4px; }
 .gallery button:hover { border-color: #e6b47e; }

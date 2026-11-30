@@ -1,5 +1,6 @@
 import { setupScene } from './scene.js?v=5';
 import { setupHands } from './hand.js?v=8';
+import { mountGestureGuide } from './gesture-guide.js?v=9';
 
 const $ = selector => document.querySelector(selector);
 const demo = [
@@ -308,8 +309,43 @@ function showHelp() {
     <li>树形下，伸直食指并左右移动可锁定旋转。树已放大时，食指横移优先控制旋转。收回食指或把手移出画面后，可再用拇指和食指张合缩放。</li>
     <li>散成银河后，左右移动手掌，让照片依次亮起金框。拇指和食指由近到远可打开金框照片，由远到近可关闭详情并继续选照片。握拳可聚回树形。</li>
     <li>也可以在 Zoom 中点「散开」或「聚拢」。</li></ul>
+    <button class="text-button guide-link" id="view-gesture-guide" type="button">${icon('hand')}观看手势教程</button>
     <p class="subtle">Memories 只统计访客公开上传的记忆。</p>
     <p class="subtle">音乐为门德尔松《乘着歌声的翅膀》，由 Park Sisters 演奏。本站剪去片头空白和曲尾掌声，并做了淡出。<br><a href="https://commons.wikimedia.org/wiki/File:4_-_On_Wings_of_Song_(Mendelssohn)_-_Park_Sisters.ogg" target="_blank" rel="noopener">录音来源</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a> · <a href="https://music.163.com/song?id=25830166" target="_blank" rel="noopener">网易云版本</a></p>`);
+  $('#view-gesture-guide').addEventListener('click', () => showGestureGuide(false));
+}
+
+const gestureGuideKey = 'memora-gesture-guide-seen';
+let gestureGuideSeen = false;
+try { gestureGuideSeen = localStorage.getItem(gestureGuideKey) === '1'; } catch {}
+
+function showGestureGuide(onboarding) {
+  showDialog('gesture-guide', `<section class="gesture-guide">
+    <h2 id="modal-title" tabindex="-1">跟着做手势</h2>
+    <div class="guide-stage">
+      <div class="guide-stage-labels" aria-hidden="true"><span>手势示范</span><span>树上的变化</span></div>
+      <canvas width="720" height="368" aria-hidden="true"></canvas>
+      <button type="button" class="guide-playback"></button>
+    </div>
+    <div class="guide-step" aria-live="polite" aria-atomic="true">
+      <span class="guide-progress"></span><h3></h3><p></p>
+    </div>
+    <div class="guide-actions">
+      <button type="button" class="text-button guide-previous">上一步</button>
+      <button type="button" class="gold-button modal-action guide-next">下一步</button>
+    </div>
+    ${onboarding ? '<button type="button" class="text-button guide-skip">跳过教程，开启手势</button>' : ''}
+  </section>`);
+  cleanup = mountGestureGuide($('.gesture-guide'), {
+    finishLabel: onboarding ? '开启摄像头' : '完成',
+    finish() {
+      closeDialog();
+      if (!onboarding) return;
+      gestureGuideSeen = true;
+      try { localStorage.setItem(gestureGuideKey, '1'); } catch {}
+      handControls.toggle();
+    },
+  });
 }
 
 async function copyLink(input) {
@@ -369,7 +405,10 @@ const handControls = setupHands(handButton, $('#hand-preview'), scene, notify, {
   },
   closePhoto: closeDialog,
 });
-handButton.addEventListener('click', handControls.toggle);
+handButton.addEventListener('click', () => {
+  if (gestureGuideSeen || handButton.getAttribute('aria-pressed') === 'true') handControls.toggle();
+  else showGestureGuide(true);
+});
 
 updateTree();
 refresh();

@@ -22,7 +22,7 @@ async function collect(relative) {
   }
 }
 await collect('');
-for (const path of ['/', '/music.js', '/app.js', '/scene.js', '/style.css', '/assets/share.jpg', '/assets/three.module.js', '/assets/vision.mjs', '/assets/on-wings-of-song.mp3']) {
+for (const path of ['/', '/music.js', '/app.js', '/gesture-guide.js', '/scene.js', '/style.css', '/assets/share.jpg', '/assets/three.module.js', '/assets/vision.mjs', '/assets/on-wings-of-song.mp3']) {
   if (!assets[path]) throw new Error(`Missing asset ${path}`);
 }
 await mkdir(join(root, 'dist/server'), {recursive: true});
