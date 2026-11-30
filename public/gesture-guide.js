@@ -25,25 +25,25 @@ const steps = [
   },
 ];
 
-// Each finger is drawn from its base to its tip, then blended between poses.
+// Each pose uses five Bézier curves, from the base of each finger to its tip.
 const fist = [
-  [[47, 110], [40, 99], [49, 87], [66, 87]],
-  [[52, 86], [51, 68], [60, 65], [64, 81]],
-  [[68, 79], [68, 63], [77, 66], [77, 83]],
-  [[84, 83], [85, 70], [94, 73], [91, 88]],
-  [[98, 91], [99, 80], [107, 83], [102, 94]],
+  [[49, 111], [35, 98], [49, 86], [67, 91]],
+  [[53, 89], [44, 72], [45, 58], [55, 67]],
+  [[69, 84], [63, 68], [65, 55], [72, 65]],
+  [[85, 85], [80, 70], [83, 58], [89, 69]],
+  [[101, 92], [100, 79], [100, 69], [103, 77]],
 ];
 const palm = [
-  [[47, 110], [34, 99], [22, 83], [12, 66]],
-  [[52, 86], [47, 63], [44, 44], [42, 24]],
-  [[68, 79], [67, 55], [66, 34], [65, 14]],
-  [[84, 83], [88, 63], [90, 44], [91, 26]],
-  [[98, 91], [105, 73], [109, 58], [112, 44]],
+  [[49, 111], [39, 101], [27, 82], [17, 71]],
+  [[53, 89], [50, 65], [46, 44], [46, 27]],
+  [[69, 84], [68, 62], [67, 35], [67, 17]],
+  [[85, 85], [88, 66], [90, 44], [91, 27]],
+  [[101, 92], [105, 77], [109, 58], [112, 44]],
 ];
 const point = [fist[0], palm[1], ...fist.slice(2)];
 const pinch = [
-  [[47, 110], [33, 94], [30, 68], [42, 51]],
-  [[52, 86], [52, 59], [48, 45], [43, 49]],
+  [[49, 111], [22, 85], [22, 58], [39, 54]],
+  [[53, 89], [58, 49], [46, 40], [40, 50]],
   ...fist.slice(2),
 ];
 const openPinch = [palm[0], palm[1], ...fist.slice(2)];
@@ -56,7 +56,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 const clamp = n => Math.min(1, Math.max(0, n));
 const ease = n => { const t = clamp(n); return t * t * (3 - 2 * t); };
 const cycle = s => ease((s - .12) / .26) * (1 - ease((s - .57) / .26));
-const widths = [15, 13, 14, 13, 11];
+const fingerWidths = [15, 13, 13, 12, 11];
 
 const particles = Array.from({length: 184}, (_, i) => {
   const unit = salt => ((Math.sin((i + 1) * (salt + 2.53)) * 43758.5453) % 1 + 1) % 1;
@@ -75,73 +75,116 @@ function arrow(ctx, x, y, angle) {
   ctx.restore();
 }
 
+function handShape(ctx, fingers, edge, pinching) {
+  ctx.beginPath();
+  ctx.moveTo(53, 153);
+  ctx.bezierCurveTo(54, 132, 46, 126, 43, 115);
+  ctx.bezierCurveTo(40, 104, 44, 93, 49, 87);
+  ctx.bezierCurveTo(54, 78, 78, 75, 87, 82);
+  ctx.bezierCurveTo(107, 81, 110, 96, 106, 112);
+  ctx.bezierCurveTo(103, 128, 93, 133, 93, 153);
+  ctx.closePath();
+
+  // Keep the webbing joined as the fingers curl into the palm.
+  for (let i = 2; i < fingers.length; i++) {
+    const [baseA, , , tipA] = fingers[i - 1];
+    const [baseB, , , tipB] = fingers[i];
+    const reach = Math.max(baseA[1] - tipA[1], baseB[1] - tipB[1]);
+    const fold = 1 - ease((reach - 24) / 13);
+    if (fold > 0) {
+      ctx.moveTo(mix(baseA[0], tipA[0], fold), mix(baseA[1], tipA[1] + 2, fold));
+      ctx.lineTo(mix(baseB[0], tipB[0], fold), mix(baseB[1], tipB[1] + 2, fold));
+      ctx.lineTo(baseB[0], baseB[1] + 5);
+      ctx.lineTo(baseA[0], baseA[1] + 5);
+      ctx.closePath();
+    }
+  }
+  const [thumbX, thumbY] = fingers[0][3];
+  const thumbWeb = ease((thumbX - 27) / 13);
+  if (!pinching && thumbWeb > 0) {
+    ctx.moveTo(mix(48, Math.min(48, thumbX), thumbWeb), mix(109, thumbY + 4, thumbWeb));
+    ctx.lineTo(55, Math.max(87, thumbY + 4));
+    ctx.lineTo(55, 114);
+    ctx.lineTo(48, 114);
+    ctx.closePath();
+  }
+  ctx.fill();
+  if (edge) {
+    ctx.lineWidth = 2 * edge;
+    ctx.stroke();
+  }
+  for (const [i, [base, controlA, controlB, tip]] of fingers.entries()) {
+    ctx.beginPath();
+    ctx.moveTo(...base);
+    ctx.bezierCurveTo(...controlA, ...controlB, ...tip);
+    ctx.lineWidth = fingerWidths[i] + 2 * edge;
+    ctx.stroke();
+  }
+}
+
 function hand(ctx, from, to, amount, slide, cue) {
+  const fingers = from.map((finger, i) => finger.map(([x, y], j) => [
+    mix(x, to[i][j][0], amount),
+    mix(y, to[i][j][1], amount),
+  ]));
+  const thumb = fingers[0][3];
+  const index = fingers[1][3];
   ctx.save();
   ctx.translate(28 + slide, 12);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  if (cue === 'move') {
-    ctx.strokeStyle = '#e9b575a0';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([2, 4]);
-    ctx.beginPath();
-    ctx.moveTo(21 - slide, 3);
-    ctx.lineTo(105 - slide, 3);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    arrow(ctx, 21 - slide, 3, Math.PI);
-    arrow(ctx, 105 - slide, 3, 0);
-  }
-
-  ctx.fillStyle = '#6f4833';
-  ctx.strokeStyle = '#f3ca92';
-  ctx.lineWidth = 1.25;
+  ctx.save();
   ctx.beginPath();
-  ctx.moveTo(53, 145);
-  ctx.bezierCurveTo(54, 129, 47, 126, 45, 114);
-  ctx.bezierCurveTo(40, 105, 45, 94, 48, 85);
-  ctx.bezierCurveTo(52, 73, 76, 75, 86, 81);
-  ctx.bezierCurveTo(107, 80, 108, 96, 105, 113);
-  ctx.bezierCurveTo(103, 127, 91, 133, 91, 145);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  ctx.rect(-8, -8, 148, 153);
+  ctx.clip();
+  ctx.fillStyle = ctx.strokeStyle = '#f6e1bf';
+  handShape(ctx, fingers, 2.3, cue === 'pinch');
+  // Clear the silhouette interior on the transparent canvas, leaving one continuous outline.
+  ctx.globalCompositeOperation = 'destination-out';
+  handShape(ctx, fingers, 0, cue === 'pinch');
+  ctx.restore();
 
-  const tips = [];
-  for (const i of [4, 3, 2, 1, 0]) {
-    const points = from[i].map(([x, y], j) => [mix(x, to[i][j][0], amount), mix(y, to[i][j][1], amount)]);
-    tips[i] = points[3];
+  const thumbFold = ease((thumb[0] - 48) / 19);
+  if (thumbFold > 0) {
+    ctx.globalAlpha = thumbFold * .86;
+    ctx.strokeStyle = '#f6e1bf';
+    ctx.lineWidth = 1.9;
     ctx.beginPath();
-    ctx.moveTo(...points[0]);
-    ctx.quadraticCurveTo(...points[1], ...points[2]);
-    ctx.lineTo(...points[3]);
-    ctx.lineWidth = widths[i] + 2;
-    ctx.strokeStyle = '#efc38b';
+    ctx.moveTo(48, 105);
+    ctx.quadraticCurveTo(54, 89, 68, 91);
     ctx.stroke();
-    ctx.lineWidth = widths[i];
-    ctx.strokeStyle = '#8e5e41';
-    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
-  const active = cue === 'pinch' ? [tips[0], tips[1]] : cue === 'move' && to === point ? [tips[1]] : [];
-  if (active.length === 2) {
-    ctx.setLineDash([2, 3]);
+  ctx.strokeStyle = '#d7ac65';
+  ctx.lineWidth = 1.55;
+  if (cue === 'move') {
     ctx.beginPath();
-    ctx.moveTo(...active[0]);
-    ctx.lineTo(...active[1]);
-    ctx.lineWidth = 1.25;
-    ctx.strokeStyle = '#fff1ce';
+    ctx.moveTo(20 - slide, 5);
+    ctx.lineTo(105 - slide, 5);
     ctx.stroke();
-    ctx.setLineDash([]);
+    arrow(ctx, 20 - slide, 5, Math.PI);
+    arrow(ctx, 105 - slide, 5, 0);
   }
-  ctx.fillStyle = '#fff2d5';
-  ctx.shadowBlur = 8;
-  ctx.shadowColor = '#efb274';
+
+  let active = cue === 'move' && to === point ? [index] : [];
+  if (cue === 'pinch') {
+    const gap = Math.hypot(thumb[0] - index[0], thumb[1] - index[1]);
+    active = gap < 12 ? [[(thumb[0] + index[0]) / 2, (thumb[1] + index[1]) / 2]] : [thumb, index];
+    if (gap > 20) {
+      ctx.setLineDash([2, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mix(thumb[0], index[0], 7 / gap), mix(thumb[1], index[1], 7 / gap));
+      ctx.lineTo(mix(index[0], thumb[0], 7 / gap), mix(index[1], thumb[1], 7 / gap));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
   for (const [x, y] of active) {
     ctx.beginPath();
-    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(x, y, 4.7, 0, Math.PI * 2);
+    ctx.stroke();
   }
   ctx.restore();
 }

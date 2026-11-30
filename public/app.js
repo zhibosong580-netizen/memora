@@ -1,6 +1,6 @@
 import { setupScene } from './scene.js?v=5';
 import { setupHands } from './hand.js?v=8';
-import { mountGestureGuide } from './gesture-guide.js?v=9';
+import { mountGestureGuide } from './gesture-guide.js?v=10';
 
 const $ = selector => document.querySelector(selector);
 const demo = [
